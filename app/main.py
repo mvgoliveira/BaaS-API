@@ -1,9 +1,16 @@
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 app = FastAPI()
 
-from routes.auth import auth_router
-from routes.order import order_router
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
-app.include_router(auth_router, prefix="/auth", tags=["auth"])
-app.include_router(order_router, prefix="/order", tags=["order"])
+from routes.users import users_router
+
+app.include_router(users_router)
