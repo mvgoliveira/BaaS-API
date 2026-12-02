@@ -1,18 +1,17 @@
-from fastapi.security import OAuth2PasswordRequestForm
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, HTTPException
 from fastapi.responses import JSONResponse
 from sqlalchemy import select
-from typing import Annotated
 
+from validators.auth_login_validator import AuthLoginValidator
+from security import VerifyPassword, CreateAccessToken
+from schemas.user import GetUserResponse
 from deps import DbSessionDep, CurrentUserDep
 from models.user import User
-from security import VerifyPassword, CreateAccessToken
-from validators.auth_login_validator import AuthLoginValidator
 
 auth_router = APIRouter(prefix="/auth", tags=["auth"])
 
 @auth_router.get("/me")
-async def getMe(currentUser: CurrentUserDep):
+async def getMe(currentUser: CurrentUserDep) -> GetUserResponse:
     return currentUser
     
 @auth_router.post("/login")

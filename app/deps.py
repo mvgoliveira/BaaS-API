@@ -1,7 +1,7 @@
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, status
-from fastapi.security import OAuth2PasswordBearer
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 from jwt.exceptions import InvalidTokenError
 
@@ -9,11 +9,10 @@ from db.session import get_db
 from models.user import User
 from security import DecodeAccessToken
 
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="token")
-
+bearer_scheme = HTTPBearer()
 
 DbSessionDep = Annotated[Session, Depends(get_db)]
-TokenDep = Annotated[str, Depends(oauth2_scheme)]
+TokenDep = Annotated[HTTPAuthorizationCredentials, Depends(bearer_scheme)]
 
 async def getCurrentUser(token: TokenDep, db: DbSessionDep) -> User:
     credentials_error = HTTPException(
@@ -23,7 +22,7 @@ async def getCurrentUser(token: TokenDep, db: DbSessionDep) -> User:
     )
         
     try:
-        payload = DecodeAccessToken(token)
+        payload = DecodeAccessToken(token.credentials)
         userId = int(payload.get("sub"))
     except (InvalidTokenError, ValueError, TypeError):
         raise credentials_error
