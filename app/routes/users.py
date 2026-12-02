@@ -11,7 +11,7 @@ users_router = APIRouter(prefix="/users", tags=["users"])
 
 @users_router.post("")
 async def create_user(body: UserRegisterValidator, db: DbSession):
-    user = User(name=body.name, age=body.age, uf=body.uf)
+    user = User(name=body.name, email=body.email, password=body.password)
     db.add(user)
     db.commit()
     db.refresh(user)

@@ -1,6 +1,6 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, EmailStr
 
 class UserRegisterValidator(BaseModel):
     name: str = Field(..., min_length=3)
-    age: int = Field(..., gt=0)
-    uf: str
+    email: EmailStr
+    password: str = Field(..., min_length=8)

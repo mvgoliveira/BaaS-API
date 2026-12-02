@@ -12,5 +12,7 @@ app.add_middleware(
 )
 
 from routes.users import users_router
+from routes.auth import auth_router
 
 app.include_router(users_router)
+app.include_router(auth_router)
