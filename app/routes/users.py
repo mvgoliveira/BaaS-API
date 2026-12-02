@@ -1,10 +1,6 @@
-from datetime import datetime
-
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict
 from validators.user_register_validator import UserRegisterValidator
-from validators.user_find_validator import UserFindValidator
 
 from sqlalchemy import select
 from deps import DbSession
@@ -13,30 +9,39 @@ from models.user import User
 users_router = APIRouter(prefix="/users", tags=["users"])
 
 
-class UserResponse(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
+@users_router.post("")
+async def create_user(body: UserRegisterValidator, db: DbSession):
+    user = User(name=body.name, age=body.age, uf=body.uf)
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    return user
 
-    id: int
-    name: str
-    age: int | None = None
-    uf: str | None = None
-    created_at: datetime | None = None
-
-
-class UsersListResponse(BaseModel):
-    users: list[UserResponse]
-
-
-@users_router.post("/users")
-async def create_user(body: UserRegisterValidator):
-    dict_body = dict(body)
-    return JSONResponse(status_code=201, content={"message": "User created successfully", "att": dict_body})
-
-@users_router.get("/users", response_model=UsersListResponse)
+@users_router.get("")
 async def get_users(db: DbSession):
     users = db.scalars(select(User)).all()
-    return {"users": users}
+    return users
 
-@users_router.get("/users/{user_id}")
-async def get_user(body: UserFindValidator):
-    return JSONResponse(status_code=404, content={"message": "User not found"})
+@users_router.get("/{user_id}")
+async def get_user(user_id: int, db: DbSession):
+    if user_id <= 0 or user_id is None:
+        return JSONResponse(status_code=400, content={"message": "Invalid user ID"})
+    
+    user = db.scalar(select(User).where(User.id == user_id))
+    if user is None:
+        return JSONResponse(status_code=404, content={"message": "User not found"})
+    
+    return user
+
+@users_router.delete("/{user_id}")
+async def delete_user(user_id: int, db: DbSession):
+    if user_id <= 0 or user_id is None:
+        return JSONResponse(status_code=400, content={"message": "Invalid user ID"})
+    
+    user = db.scalar(select(User).where(User.id == user_id))
+    if user is None:
+        return JSONResponse(status_code=404, content={"message": "User not found"})
+    
+    db.delete(user)
+    db.commit()
+    return JSONResponse(status_code=200, content={"message": "User deleted successfully"})
