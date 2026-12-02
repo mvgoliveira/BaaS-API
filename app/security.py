@@ -1,11 +1,13 @@
-import os
 import jwt
 
 from datetime import datetime, timezone, timedelta
 from pwdlib import PasswordHash
+from jwt.exceptions import InvalidTokenError
+
+from core.config import settings
 
 ACCESS_TOKEN_TTL = timedelta(minutes=30)
-SECRET_KEY = os.environ.get("JWT_SECRET")
+SECRET_KEY = settings.jwt_secret
 
 password_hash = PasswordHash.recommended()
 DUMMY_HASH = password_hash.hash("dummy_password")
@@ -30,18 +32,13 @@ def CreateAccessToken(user_id: int):
     return jwt.encode(payload, SECRET_KEY, algorithm="HS256")
 
 def DecodeAccessToken(token: str) -> dict:
-    try:
-        payload = jwt.decode(
-            token,
-            SECRET_KEY,
-            algorithms=["HS256"],
-            options={"require": ["exp", "iat", "sub"]}
-        )
-        
-        if payload.get("type") != "access":
-            raise Exception("Invalid token type")
-        return payload
-    except jwt.ExpiredSignatureError:
-        raise Exception("Token has expired")
-    except jwt.InvalidTokenError:
-        raise Exception("Invalid token")
+    payload = jwt.decode(
+        token,
+        SECRET_KEY,
+        algorithms=["HS256"],
+        options={"require": ["exp", "iat", "sub"]}
+    )
+    
+    if payload.get("type") != "access":
+        raise InvalidTokenError("Invalid token type")
+    return payload

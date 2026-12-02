@@ -1,50 +1,35 @@
-from fastapi import APIRouter, Depends, HTTPException, status
-from fastapi.responses import JSONResponse
 from fastapi.security import OAuth2PasswordRequestForm
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import JSONResponse
 from sqlalchemy import select
-
 from typing import Annotated
+
+from deps import TokenDep, DbSessionDep, CurrentUserDep
 from models.user import User
-from deps import TokenDep, DbSession
-from security import DecodeAccessToken
-
-from jwt.exceptions import InvalidTokenError
-
+from security import VerifyPassword, CreateAccessToken
 
 auth_router = APIRouter(prefix="/auth", tags=["auth"])
 
-@auth_router.post("/token")
-async def getToken(token: TokenDep):
-    return JSONResponse(status_code=200, content={"token": token})
-
-async def getCurrentUser(token: TokenDep, db: DbSession) -> User:
-    credentials_error = HTTPException(
-        status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Token is invalid or expired",
-        headers={"WWW-Authenticate": "Bearer"},
-    )
-        
-    try:
-        payload = await DecodeAccessToken(token)
-        userId = int(payload.get("sub"))
-    except (InvalidTokenError, ValueError, TypeError):
-        raise credentials_error
-    
-    user = db.get(User, userId)
-    if user is None:
-        raise credentials_error
-    return user
-
 @auth_router.get("/me")
-async def getMe(currentUser: Annotated[User, Depends(getCurrentUser)]):
+async def getMe(currentUser: CurrentUserDep):
     return currentUser
     
 @auth_router.post("/login")
-async def login(db: DbSession, form_data: Annotated[OAuth2PasswordRequestForm, Depends()]):
+async def login(db: DbSessionDep, formData: Annotated[OAuth2PasswordRequestForm, Depends()]):
     user = db.scalar(
-        select(User).where(User.email == form_data.username)
+        select(User).where(User.email == formData.username)
     )
     
-    if not user:
+    hashedPassword = user.password if user else None
+    validPassword, newHashedPassword = VerifyPassword(formData.password, hashedPassword)
+    
+    if not user or not validPassword:
         raise HTTPException(status_code=401, detail="Incorrect username or password")
-    return JSONResponse(status_code=200, content={"message": "Login successful"})
+    
+    if newHashedPassword:
+        user.password = newHashedPassword
+        db.commit()
+    
+    accessToken = CreateAccessToken(user.id)
+    
+    return JSONResponse(status_code=200, content={"access_token": accessToken, "token_type": "bearer"})
