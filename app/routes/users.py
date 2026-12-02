@@ -5,13 +5,14 @@ from validators.user_register_validator import UserRegisterValidator
 from sqlalchemy import select
 from deps import DbSessionDep
 from models.user import User
+from security import HashPassword
 
 users_router = APIRouter(prefix="/users", tags=["users"])
 
 
 @users_router.post("")
 async def create_user(body: UserRegisterValidator, db: DbSessionDep):
-    user = User(name=body.name, email=body.email, password=body.password)
+    user = User(name=body.name, email=body.email, password=HashPassword(body.password))
     db.add(user)
     db.commit()
     db.refresh(user)

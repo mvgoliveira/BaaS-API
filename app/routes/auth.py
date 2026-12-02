@@ -4,9 +4,10 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from typing import Annotated
 
-from deps import TokenDep, DbSessionDep, CurrentUserDep
+from deps import DbSessionDep, CurrentUserDep
 from models.user import User
 from security import VerifyPassword, CreateAccessToken
+from validators.auth_login_validator import AuthLoginValidator
 
 auth_router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -15,16 +16,16 @@ async def getMe(currentUser: CurrentUserDep):
     return currentUser
     
 @auth_router.post("/login")
-async def login(db: DbSessionDep, formData: Annotated[OAuth2PasswordRequestForm, Depends()]):
+async def login(body: AuthLoginValidator, db: DbSessionDep):
     user = db.scalar(
-        select(User).where(User.email == formData.username)
+        select(User).where(User.email == body.email)
     )
     
     hashedPassword = user.password if user else None
-    validPassword, newHashedPassword = VerifyPassword(formData.password, hashedPassword)
+    validPassword, newHashedPassword = VerifyPassword(body.password, hashedPassword)
     
     if not user or not validPassword:
-        raise HTTPException(status_code=401, detail="Incorrect username or password")
+        raise HTTPException(status_code=401, detail="Incorrect email or password")
     
     if newHashedPassword:
         user.password = newHashedPassword
