@@ -1,5 +1,5 @@
-from pydantic import BaseModel, EmailStr, constr
+from pydantic import BaseModel, EmailStr, Field
 
 class AuthLoginValidator(BaseModel):
     email: EmailStr
-    password: str = constr(min_length=8)
+    password: str = Field(..., min_length=8)
